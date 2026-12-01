@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { getConfig } from '@nera-static/plugin-utils'
 
 // Resolved per call rather than at module scope: the host project's cwd is
@@ -56,7 +56,7 @@ function getAlternates(pageMeta, data, config, baseUrl) {
             const relCanonical = data.pagesData.find(
                 ({ meta }) =>
                     meta.lang === availableLang &&
-                    meta[pageIdentifier] === identifier
+                    meta[pageIdentifier] === identifier,
             )
 
             if (relCanonical) {
@@ -90,7 +90,7 @@ export function getMetaData(data) {
     if (!origin) {
         console.warn(
             '⚠️ plugin-canonical-links: no origin configured, so no canonical links were generated.\n' +
-                '    Set `origin` in config/app.yaml, or `app_origin` in config/canonical-links.yaml.'
+                '    Set `origin` in config/app.yaml, or `app_origin` in config/canonical-links.yaml.',
         )
         return data.pagesData
     }

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import os from 'os'
-import path from 'path'
-import fs from 'fs'
+import os from 'node:os'
+import path from 'node:path'
+import fs from 'node:fs'
 import { getMetaData } from '../index.js'
 
 // Config is read relative to cwd, so each test runs in a throwaway project
@@ -76,7 +76,7 @@ describe('getMetaData — origin resolution', () => {
         const result = getMetaData({ app: {}, pagesData: pages() })
 
         expect(result[0].meta.canonicalLink.href).toBe(
-            'https://from-config.test/index.html'
+            'https://from-config.test/index.html',
         )
     })
 
@@ -89,7 +89,7 @@ describe('getMetaData — origin resolution', () => {
         // Not https://from-app.test//index.html — meta.href already leads
         // with a slash.
         expect(result[0].meta.canonicalLink.href).toBe(
-            'https://from-app.test/index.html'
+            'https://from-app.test/index.html',
         )
     })
 
@@ -99,7 +99,7 @@ describe('getMetaData — origin resolution', () => {
         const result = getMetaData({ app: {}, pagesData: pages() })
 
         expect(result[0].meta.canonicalLink.href).toBe(
-            'https://from-config.test/index.html'
+            'https://from-config.test/index.html',
         )
     })
 
@@ -113,7 +113,7 @@ describe('getMetaData — origin resolution', () => {
 
         // Documented backwards in the README until 2.1.0.
         expect(result[0].meta.canonicalLink.href).toBe(
-            'https://from-app.test/index.html'
+            'https://from-app.test/index.html',
         )
     })
 })
@@ -198,7 +198,7 @@ available_languages:
         expect(result[1].meta.alternateLinks).toEqual([])
         // The canonical link itself is unaffected — it needs no identifier.
         expect(result[0].meta.canonicalLink.href).toBe(
-            'https://example.test/about.html'
+            'https://example.test/about.html',
         )
     })
 

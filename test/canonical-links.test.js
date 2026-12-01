@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import path from 'path'
+import path from 'node:path'
 import pug from 'pug'
 import { load } from 'cheerio'
-import { fileURLToPath } from 'url'
+import { fileURLToPath } from 'node:url'
 
 // Anchored to this file, not to cwd: these views live in the package
 // regardless of where vitest was invoked from.
@@ -44,11 +44,11 @@ describe('Canonical links view rendering', () => {
         expect(alternates).toHaveLength(2)
         expect(alternates.eq(0).attr('hreflang')).toBe('es')
         expect(alternates.eq(0).attr('href')).toBe(
-            'https://example.com/es/index.html'
+            'https://example.com/es/index.html',
         )
         expect(alternates.eq(1).attr('hreflang')).toBe('fr')
         expect(alternates.eq(1).attr('href')).toBe(
-            'https://example.com/fr/index.html'
+            'https://example.com/fr/index.html',
         )
     })
 
