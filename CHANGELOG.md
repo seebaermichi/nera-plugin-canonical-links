@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-01
+
+### Added
+
+-   `config/canonical-links.yaml` is read from the folder `folders.config` in `config/app.yaml` names, `config/` by default. The plugin used to read `config/` only.
+-   Config checks: a value of the wrong type (`page_identifier: 3`, `app_origin: 42`, `available_languages: { en: true }`) and an unknown key each print a warning naming `config/canonical-links.yaml`, and the default is used. A single string in `available_languages` counts as a one-item list.
+
+### Changed
+
+-   A page without `lang` in its frontmatter now counts as the site's language (`lang` in `config/app.yaml`), so it gets alternate links and is the target of its translations' alternates. Before, such a page silently got no alternates and was never linked. A site without `lang` behaves as before.
+-   The origin comes from the shared rule of `@nera-static/plugin-utils` (`resolveOrigin`), which `@nera-static/plugin-sitemap`, `@nera-static/plugin-feed` and `@nera-static/validate` use too: `origin` in `config/app.yaml`, else `app_origin`, without surrounding whitespace and trailing slashes.
+-   Warnings go through the shared Nera logger; the no-origin warning is one line instead of two.
+-   The shipped `config/canonical-links.yaml` lists every key with its default (`app_origin:` empty, `available_languages: []`), so a copied file behaves exactly like no file.
+-   Requires Node.js 22.12.0 or later, the floor of `@nera-static/core`, and `@nera-static/plugin-utils` `^1.10.0` (was `^1.2.0`).
+-   README rewritten to the outline every Nera plugin README follows: the content and rendering details are folded into the sections "Translations", "URLs and encoding", "Plugin order" and "Generated Output", and the config keys, warnings and compatibility are listed in full.
+-   Internal: `index.js` holds only the hook, the logic lives in `src/`, the tests use `@nera-static/test-utils`, and `npm run lint` runs `nera-stan`. `npm test` now runs the suite once; `npm run test:watch` watches.
+
+### Fixed
+
+-   Canonical and alternate URLs are percent-encoded. A page `über uns.md` got `https://example.com/über uns.html`, an invalid URL that also differed from the `<loc>` `@nera-static/plugin-sitemap` writes for the same page; it now gets `https://example.com/%C3%BCber%20uns.html`, the same string. Escapes that are already valid (`%20`) are kept, so nothing is encoded twice.
+-   Whitespace around `origin` in `config/app.yaml` (`origin: " https://example.com "`) no longer ends up in every canonical URL.
+-   A translation without `layout`, which Nera never renders, is no longer an alternate target, so no page links a URL that does not exist.
+-   A `lang` with surrounding whitespace (`lang: "de "`) now matches its code in `available_languages`.
+
 ## [2.2.4] - 2026-11-19
 
 ### Fixed
@@ -90,7 +114,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 -   raised minimum Node from 18 to 20; Node 18 reached end-of-life on
     2025-04-30 and the dev toolchain requires Node 20+
 
-
 ## [2.1.0] - 2026-07-19
 
 ### Fixed
@@ -143,11 +166,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.0.0] - 2025-07-19
 
-### Breaking Changes
-
--   Updated for compatibility with Nera v4.1.0+
--   Requires Node.js >= 18
-
 ### Added
 
 -   Support for Nera's enhanced plugin architecture
@@ -156,31 +174,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+-   **BREAKING**: updated for compatibility with Nera v4.1.0+
+-   **BREAKING**: requires Node.js >= 18
 -   Updated dependencies to latest versions
 -   Enhanced test coverage and reliability
 -   Improved documentation and development setup
-
-### Technical
-
 -   Compatible with Nera's new plugin data merging system
 -   Optimized for parallel execution performance
 -   Enhanced development tooling with Husky and ESLint
 
-## [1.x] - Previous Versions
+## [1.0.0] - 2021-01-25
 
-### Features
+### Added
 
 -   Canonical link generation for SEO optimization
 -   Multi-language alternate link support
 -   Configurable page identifier and language detection
 -   Pug template integration for head section
-
-### Configuration
-
 -   Flexible origin URL configuration
 -   Support for multiple available languages
 -   Customizable page identifier field
 -   YAML-based configuration system
-
-[2.0.1]: https://github.com/seebaermichi/nera-plugin-canonical-links/compare/v2.0.0...v2.0.1
-[2.0.0]: https://github.com/seebaermichi/nera-plugin-canonical-links/compare/v1.0.0...v2.0.0

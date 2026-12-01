@@ -3,112 +3,139 @@
 [![Test](https://github.com/seebaermichi/nera-plugin-canonical-links/actions/workflows/test.yml/badge.svg)](https://github.com/seebaermichi/nera-plugin-canonical-links/actions/workflows/test.yml)
 [![npm version](https://img.shields.io/npm/v/@nera-static/plugin-canonical-links)](https://www.npmjs.com/package/@nera-static/plugin-canonical-links)
 
-A plugin for the [Nera](https://github.com/seebaermichi/nera) static site generator to generate canonical and alternate `<link>` tags for SEO in the document `<head>`. Helps search engines correctly index content across domains and languages.
+A plugin for the [Nera](https://github.com/seebaermichi/nera) static site generator that adds a `<link rel="canonical">` to every page and `<link rel="alternate" hreflang>` links to its translations, so search engines index each page under one URL and find its other languages.
 
 📖 **Documentation:** [nera.js.org](https://nera.js.org)
 
 ## ✨ Features
 
-- Adds `<link rel="canonical">` for SEO
-- Supports multilingual alternate links
-- Easy Pug template integration
-- Configurable origin and slug mapping
+-   A canonical link on every page, an absolute URL on your site's origin and `base_path`
+-   `hreflang` alternates for the translations of a page, matched by a shared frontmatter key (`slug` by default)
+-   Percent-encoded URLs (`/über uns.html` → `/%C3%BCber%20uns.html`), the same strings as the `<loc>` of [`@nera-static/plugin-sitemap`](https://www.npmjs.com/package/@nera-static/plugin-sitemap)
+-   Two small Pug partials for the page `<head>`, or the data (`meta.canonicalLink`, `meta.alternateLinks`) for your own markup
+-   Works without configuration once `origin` is set in `config/app.yaml`
 
 ## 🚀 Installation
 
-Install the plugin in the root of your Nera project:
+```bash
+nera add canonical-links
+```
+
+`nera add` installs the package, copies `config/canonical-links.yaml` into your site when it has none, and publishes the templates (see [Template Publishing](#️-template-publishing)). By hand:
 
 ```bash
 npm install @nera-static/plugin-canonical-links
 ```
 
-Nera will automatically detect the plugin and apply it during the build.
-
-## ⚙️ Configuration
-
-Create `config/canonical-links.yaml`:
+Nera detects the plugin and applies it during `nera build`. Set your site's origin in `config/app.yaml`, because a canonical link is an absolute URL:
 
 ```yaml
-app_origin: https://your-domain.com
-page_identifier: slug
-available_languages:
-    - en
-    - es
-    - fr
+origin: https://example.com
 ```
-
-- `app_origin`: The canonical base URL. Used as a fallback — if `origin` is
-  set in `config/app.yaml`, **that wins**. A trailing slash is stripped, so
-  `https://your-domain.com/` and `https://your-domain.com` behave identically.
-- `page_identifier`: Shared key to match localized versions (defaults to `slug`).
-- `available_languages`: List of supported language codes, used to create
-  alternate links. **Omitting it disables alternate links entirely** — you
-  get canonical tags only, with no warning.
-
-**The config file is optional.** If `origin` is set in `config/app.yaml` you can
-skip it entirely and still get canonical links; you need this file only for
-`available_languages` or a custom `page_identifier`. The
-`config/canonical-links.yaml` shipped inside the package is documentation only —
-Nera reads config from *your* project and never merges the two.
-
-If neither `app.origin` nor `app_origin` resolves, the plugin generates no
-canonical links at all and prints a warning. Earlier versions emitted
-`<link rel="canonical" href="undefined/…">` in that case.
 
 ## 🧩 Usage
 
-Include the published view in your layout head:
+Include the published view in your layout's `<head>`:
 
 ```pug
 head
     include /vendor/plugin-canonical-links/index
 ```
 
-The leading slash makes this **root-absolute**: it resolves against your views
-folder — `theme/views/` on a site scaffolded with `nera new` — regardless of
-where the including file sits (there is no `theme/` or `views/` segment in the
-path). It requires Nera **v4.3.0+**. On v4.1.x–v4.2.x, use the relative form
-instead — the path is then relative to the **including file**, so this assumes
-a layout in `theme/views/layouts/` (such as the `layout.pug` that `nera new`
-scaffolds):
+The leading slash makes the path **root-absolute**: it resolves against your views folder (`theme/views/` on a site scaffolded with `nera new`), wherever the including file sits. It needs Nera 4.3.0 or later. On 4.1.x–4.2.x use the relative form, which is relative to the **including file**, here a layout in `theme/views/layouts/`:
 
 ```pug
 head
     include ../vendor/plugin-canonical-links/index
 ```
 
-A bare `include vendor/plugin-canonical-links/index` (no leading slash) is
-**not** equivalent: from `theme/views/layouts/` it resolves to
-`theme/views/layouts/vendor/…` and fails the build.
+A bare `include vendor/plugin-canonical-links/index` (no leading slash) is **not** the same: from `theme/views/layouts/` it resolves to `theme/views/layouts/vendor/…` and fails the build. On an older site that renders from a root `views/` folder (no `theme/`), drop the `theme/` prefix from the paths in this README.
 
-On an older site that renders from a root `views/` folder (no `theme/`), drop
-the `theme/` prefix from the paths in this README.
+## ⚙️ Configuration
+
+Every key is optional, and `config/canonical-links.yaml` itself is optional: with `origin` set in `config/app.yaml` you get canonical links without it. You need the file for alternate links (`available_languages`) or a different `page_identifier`. The package ships it with its defaults (`node_modules/@nera-static/plugin-canonical-links/config/canonical-links.yaml`, the file `nera add canonical-links` copies); Nera reads the copy in your site and never merges the two.
+
+```yaml
+# The meta key that matches a page to its translations (default: slug).
+page_identifier: slug
+
+# Fallback origin for canonical URLs, used only when `origin` in
+# config/app.yaml is not set. Without either, no links are generated.
+app_origin:
+# app_origin: https://your-domain.com
+
+# Languages to emit `<link rel="alternate" hreflang>` for (default: none).
+available_languages: []
+# available_languages:
+#   - en
+#   - es
+#   - fr
+```
+
+| Key | Type | Default | Invalid value |
+| --- | --- | --- | --- |
+| `page_identifier` | string | `slug` | warning, default used |
+| `app_origin` | string | none | warning, ignored |
+| `available_languages` | list of strings | `[]` | a single string is a one-item list; entries that are not non-empty strings are dropped with a warning; any other type → warning, default used |
+
+-   **Origin:** `origin` in `config/app.yaml` wins; `app_origin` is used only when it is missing or blank. Surrounding whitespace and trailing slashes are dropped, so `https://example.com/` and `https://example.com` give the same links. `@nera-static/plugin-sitemap`, `@nera-static/plugin-feed` and `@nera-static/validate` read the origin by the same rule. With neither set, the plugin writes no links and prints a warning.
+-   **`available_languages`:** the codes are written as `hreflang` as you list them. Leaving the list empty disables alternate links; every page still gets its canonical link.
+
+A key left empty (`app_origin:`) keeps its default. An unknown key prints a warning and is ignored. The config folder is the one `folders.config` in `config/app.yaml` names, `config/` by default.
+
+## Translations
+
+A page links to its translations when they share the value of the `page_identifier` key (`slug` by default) and their language is listed in `available_languages`:
+
+```text
+pages/
+├── index.md       lang: en, slug: home
+├── es/
+│   └── index.md   lang: es, slug: home
+└── fr/
+    └── index.md   lang: fr, slug: home
+```
+
+The rules:
+
+-   A page's language is its frontmatter `lang`, else `lang` in `config/app.yaml`. On a site without `lang` a page without it gets no alternates.
+-   Translations must carry an **identical** identifier value. A page without the key is never matched, so it gets a canonical link and no alternates.
+-   Only pages Nera renders (pages with a `layout`) are alternate targets. When two pages of one language share an identifier, the first one is the target.
+-   A page lists one alternate per other language of `available_languages` that has a translation, in the order of that list, and none for its own language.
+
+## URLs and encoding
+
+Every URL is `origin` + `base_path` + the page's `href`. On a site served from a subdirectory (`base_path: /docs/` in `config/app.yaml`) that is `https://example.com/docs/index.html`, the URL the page is deployed under.
+
+The path is percent-encoded: a space, a non-ASCII character or a stray `%` is escaped, while an escape that is already valid (`%20`) and the URL delimiters stay as they are. A page `pages/über uns.md` gets `https://example.com/%C3%BCber%20uns.html`, the same string `@nera-static/plugin-sitemap` writes into its `<loc>`, so search engines see one URL for the page.
+
+## Plugin order
+
+Plugins run in the order `start:` → alphabetical → `end:`, from `config/plugin-order.yaml`. This plugin sorts alphabetically before plugins that **generate** pages, such as [`@nera-static/plugin-tags`](https://www.npmjs.com/package/@nera-static/plugin-tags), whose tag-overview pages are created after it ran and so get no canonical link. Run it at the end then:
+
+```yaml
+# config/plugin-order.yaml
+plugin-order:
+    - end:
+          - plugin-canonical-links
+          - plugin-search
+```
+
+`config/plugin-order.yaml` is honoured from Nera 4.2.0. Generated pages carry no frontmatter identifier, so they get a canonical link and no alternates.
 
 ## 🛠️ Template Publishing
 
-Copy the plugin's templates into your project:
+`nera add canonical-links` publishes the templates for you. To publish them by hand, run from the site's root:
 
 ```bash
 npx nera-canonical-links
 ```
 
-This copies `index.pug` and its `partials/` to:
+This copies `index.pug` and its `partials/` (`canonical-link.pug`, `alternate-links.pug`) to `theme/views/vendor/plugin-canonical-links/` (root `views/vendor/…` on a site without a `theme/` folder). Publishing **skips** a folder that already exists, so your edits are never overwritten, and an upgrade that changes a template reaches your site only with `npx nera-canonical-links --force`, which overwrites your copies. Diff them first if you customised them.
 
-```
-theme/views/vendor/plugin-canonical-links/
-```
+## 🎨 Styling
 
-The destination is theme-aware: on an older site without a `theme/` folder the
-templates go to root `views/vendor/plugin-canonical-links/` instead.
-
-Publishing **skips** if that directory already exists, so your edits are never
-overwritten. To pull in updated templates after an upgrade, discarding your
-changes to them, use `npx nera-canonical-links --force`.
-
-> Because the skip is on the **directory**, an upgrade that changes a template
-> reaches your site only when you re-run with `--force`. Upgrading without it is
-> safe — the new markup simply never appears. Diff your published copies first
-> if you have customised them.
+Nothing to style: the templates write only `<link>` elements into the page's `<head>`, without classes.
 
 ## 📊 Generated Output
 
@@ -120,183 +147,50 @@ For an English page with Spanish and French translations:
 <link href="https://example.com/fr/index.html" hreflang="fr" rel="alternate" />
 ```
 
-On a site served from a subdirectory (`base_path: /docs/` in
-`config/app.yaml`) the path sits between the origin and the page, e.g.
-`https://example.com/docs/index.html` — the URL the page is deployed under.
-Before 2.2.3 it was left out.
+The shipped `index.pug` includes the two partials, which render the data the plugin writes to every page:
 
-The templates emit `link` elements only, with no `class` attributes — there is
-nothing to style, and nothing here is a CSS contract.
+-   `meta.canonicalLink`: `{ href, rel }`, where `rel` is always `'canonical'`;
+-   `meta.alternateLinks`: an array of `{ href, hreflang, rel }`, where `rel` is always `'alternate'`.
 
-### Data written to each page
+If you write your own template, guard for two cases, as the shipped partials do:
 
-If you write your own template instead of publishing the shipped one, these are
-the keys to read:
+-   without alternates (no `available_languages`, no translation), `meta.alternateLinks` is an **empty array**, not absent;
+-   when **no origin resolves**, both keys are **absent**, and a template that reads `meta.canonicalLink.href` unguarded throws during the build.
 
-- `meta.canonicalLink` — `{ href, rel }`, where `rel` is always `'canonical'`.
-- `meta.alternateLinks` — an array of `{ href, hreflang, rel }`, where `rel` is
-  always `'alternate'`.
+The plugin adds nothing to `app`.
 
-Two cases to guard for:
+## ⚠️ Warnings
 
-- With no `available_languages`, `meta.alternateLinks` is an **empty array**,
-  not absent.
-- When **no origin resolves**, both keys are **absent entirely**. The shipped
-  partials already guard for this; a hand-written template that does not will
-  throw during the build.
+Each problem prints one line and the build goes on:
 
-## 🗂️ Content Structure
-
-To use alternate links, provide a shared identifier (e.g., `slug`) across translations:
-
-```
-pages/
-├── index.md
-├── es/
-│   └── index.md
-└── fr/
-    └── index.md
+```text
+⚠️ plugin-canonical-links: no origin configured, so no canonical links were generated. Set `origin` in config/app.yaml, or `app_origin` in config/canonical-links.yaml.
+⚠️ plugin-canonical-links: config/canonical-links.yaml: invalid page_identifier "", using "slug"
+⚠️ plugin-canonical-links: config/canonical-links.yaml: invalid app_origin 42, ignoring it
+⚠️ plugin-canonical-links: config/canonical-links.yaml: ignoring available_languages entries that are not non-empty strings
+⚠️ plugin-canonical-links: config/canonical-links.yaml: ignoring unknown key "origin"
 ```
 
-Example frontmatter for each:
+## 🧩 Compatibility
 
-**pages/index.md**
-
-```yaml
-lang: en
-slug: home
-```
-
-**pages/es/index.md**
-
-```yaml
-lang: es
-slug: home
-```
-
-**pages/fr/index.md**
-
-```yaml
-lang: fr
-slug: home
-```
-
-### Frontmatter requirements
-
-These are rules, not just conventions in the example above:
-
-- A page must set **`lang`**. Without it the page still gets a canonical link,
-  but **no alternate links at all**, silently.
-- Translations must set an **identical `page_identifier` value** (`slug` by
-  default). Pages that omit the key are never matched to anything — they get a
-  canonical link and an empty `alternateLinks`.
-
-### Pages generated by other plugins
-
-Plugins run in the order `start:` → alphabetical → `end:`, from
-`config/plugin-order.yaml`. `plugin-canonical-links` sorts alphabetically before
-plugins that **generate** pages — notably
-[`plugin-tags`](https://www.npmjs.com/package/@nera-static/plugin-tags), which
-creates its tag-overview pages while it runs. Those pages are created after this
-plugin has already finished, so **they receive no canonical link at all**.
-
-If you use such a plugin, run this one at the end instead:
-
-```yaml
-# config/plugin-order.yaml
-plugin-order:
-    - end:
-          - plugin-canonical-links
-          - plugin-search
-```
-
-`config/plugin-order.yaml` is honoured from Nera **v4.2.0+**; on earlier
-versions the file is ignored. Generated pages carry no frontmatter identifier,
-so they get a canonical link and no alternates.
-
-## 🧩 Rendering Details
-
-The plugin package ships a view file (in its own `views/` folder) that includes
-two partials:
-
-- `views/index.pug`
-
-    ```pug
-    include partials/canonical-link
-    include partials/alternate-links
-    ```
-
-- `views/partials/canonical-link.pug`
-
-    ```pug
-    if (meta.canonicalLink)
-        link(href=meta.canonicalLink.href, rel=meta.canonicalLink.rel)
-    ```
-
-- `views/partials/alternate-links.pug`
-    ```pug
-    if (meta.alternateLinks && meta.alternateLinks.length > 0)
-        each alternate in meta.alternateLinks
-            link(href=alternate.href, hreflang=alternate.hreflang, rel=alternate.rel)
-    ```
-
-Publish them (see above) and customize the copies for full control.
+-   **Nera** (`@nera-static/core`): any 4.x for the plugin itself; 4.3.0 or later for the root-absolute `include /vendor/…` in [Usage](#-usage), 4.2.0 or later for `config/plugin-order.yaml`, 4.6.0 or later for the `theme/` folder `nera new` scaffolds.
+-   **Node.js**: 22.12.0 or later, like `@nera-static/core`.
+-   **`@nera-static/plugin-utils`**: `^1.10.0`, which brings the shared origin, URL and language helpers.
 
 ## 🧪 Development
 
 ```bash
 npm install
-npx vitest run
+npm test
 npm run lint
 ```
 
-`npm test` starts Vitest in **watch** mode; use `npx vitest run` for a single
-pass. Includes unit and integration tests using [Vitest](https://vitest.dev) and
-[Pug](https://pugjs.org).
+`npm test` runs the suite once, `npm run test:watch` in watch mode. `npm run lint` runs [`nera-stan`](https://www.npmjs.com/package/@nera-static/stan), the Nera style check. The integration tests build throwaway sites with the real `@nera-static/core` in a temp directory.
 
 ## 🤝 Contributing
 
-Issues and pull requests are welcome. See the
-[Nera contributing guide](https://github.com/seebaermichi/nera/blob/main/CONTRIBUTING.md)
-for plugin development, the hook contract, and local setup.
-
-For this repo specifically:
-
-- `npx vitest run` and `npm run lint` must pass (`npm test` is watch mode).
-- Bump the version and update `CHANGELOG.md` **in the same commit** as the change.
-- The template markup is a **public contract** — users publish copies into
-  `theme/views/vendor/plugin-canonical-links/` and include them from their own
-  layouts, so changing what the templates emit is a **major** bump.
-- Releases publish from CI on a pushed `v*` tag. Never run `npm publish`.
-
-## 🧑‍💻 Author
-
-Michael Becker  
-[https://github.com/seebaermichi](https://github.com/seebaermichi)
-
-## 🔗 Links
-
-- [Plugin Repository](https://github.com/seebaermichi/nera-plugin-canonical-links)
-- [NPM Package](https://www.npmjs.com/package/@nera-static/plugin-canonical-links)
-- [Nera Website](https://nera.js.org)
-- [Nera Static Site Generator](https://github.com/seebaermichi/nera)
-
-## 🧩 Compatibility
-
-- **Nera**: v4.3.0+ for the root-absolute `include /vendor/…` shown in Usage,
-  which needs the Pug `basedir` the generator began setting in 4.3.0. The
-  plugin itself needs nothing above the 4.x baseline — on v4.1.x–v4.2.x use the
-  relative include. The `config/plugin-order.yaml` advice above needs v4.2.0+,
-  and the `theme/` folder layout used in the examples — what `nera new`
-  scaffolds — needs v4.6.0+.
-- **Node.js**: >= 20.0.0
-- **Plugin Utils**: `^1.2.0` — `npx nera-canonical-links` calls
-  `publishAllTemplates`, added in 1.2.0, which is what copies `partials/`
-  alongside `index.pug`. Publishing into `theme/views/` (rather than root
-  `views/`) needs plugin-utils 1.5.0+, which the caret range resolves to on a
-  fresh install.
-- **Plugin API**: exports `getMetaData()`, which writes per-page data.
+See the [Nera contributing guide](https://github.com/seebaermichi/nera/blob/main/CONTRIBUTING.md) and the [style guide](https://nera.js.org/docs/style-guide/). For this repo: bump the version and update `CHANGELOG.md` in the same commit as the change, and treat the config keys, `meta.canonicalLink`, `meta.alternateLinks` and the template markup as public contract, so changing any of them is a major release. Releases publish from CI on a pushed `v*` tag.
 
 ## 📦 License
 
-MIT
+MIT, see [LICENSE](LICENSE).
