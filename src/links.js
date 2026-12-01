@@ -1,97 +1,65 @@
 // The canonical and alternate links of every page: `meta.canonicalLink`
 // (`{ href, rel }`) and `meta.alternateLinks` (`[{ href, hreflang, rel }]`),
-// absolute URLs on the site's origin and `base_path`.
+// absolute URLs on the site's origin and `base_path`, percent-encoded by
+// `joinUrl` so they are the same strings as the sitemap's `<loc>`.
+import { pageLang } from '@nera-static/plugin-utils/lang'
+import { isRenderedPage } from '@nera-static/plugin-utils/pages'
+import { joinUrl, normalizeBasePath } from '@nera-static/plugin-utils/urls'
 
-/**
- * The canonical base URL. `app.origin` from config/app.yaml wins over the
- * plugin's own `app_origin` — the opposite of what the README claimed
- * before 2.1.0.
- * @param {object} app the site's `app`
- * @param {{ app_origin: string | null }} config the normalized plugin config
- * @returns {string | null | undefined} the origin without trailing slashes
- */
-export function getOrigin(app, config) {
-    const origin = app?.origin || config.app_origin
-
-    // A trailing slash would produce `https://example.com//page.html`, since
-    // meta.href already starts with one — a duplicate URL handed to search
-    // engines as the authoritative one, which is the thing this plugin exists
-    // to prevent.
-    return typeof origin === 'string' ? origin.replace(/\/+$/, '') : origin
-}
-
-/**
- * The origin plus core's normalized `app.basePath` ('' or '/sub'), so a
- * site served from a subdirectory gets the URLs it is actually deployed
- * under. Core only prefixes root-relative URLs, never an absolute one, so
- * the prefix has to be part of the base here. Without `base_path` this is
- * the origin unchanged.
- * @param {object} app the site's `app`
- * @param {string} origin from `getOrigin`
- * @returns {string}
- */
-export function getBaseUrl(app, origin) {
-    const basePath = app?.basePath
-    return typeof basePath === 'string'
-        ? `${origin}${basePath.replace(/\/+$/, '')}`
-        : origin
-}
-
-function getAlternates(pageMeta, pagesData, config, baseUrl) {
-    const pageIdentifier = config.page_identifier
-    const multiLangCanonicals = []
-    const identifier = pageMeta[pageIdentifier]
-
-    // Without an identifier there is nothing to match translations on.
-    // Comparing the raw values would make `undefined === undefined` true, so
-    // every page missing the key was declared a translation of the first
-    // other-language page that was also missing it — including the pages other
-    // plugins generate, which never carry one.
-    if (identifier === undefined || identifier === null) {
-        return multiLangCanonicals
+// The translations a page can link to: language → identifier → the first
+// rendered page with both. A page core never renders (no `layout`) is no
+// target, and a page without the identifier is never indexed, so two pages
+// that both lack it are not each other's translation.
+function indexTranslations(pagesData, { app, identifierKey }) {
+    const byLang = new Map()
+    for (const { meta = {} } of pagesData) {
+        const identifier = meta[identifierKey]
+        const lang = pageLang(meta, app, '')
+        if (!isRenderedPage(meta) || identifier === undefined || identifier === null || !lang) continue
+        if (!byLang.has(lang)) byLang.set(lang, new Map())
+        const byIdentifier = byLang.get(lang)
+        if (!byIdentifier.has(identifier)) byIdentifier.set(identifier, meta)
     }
-
-    config.available_languages.forEach((availableLang) => {
-        if (pageMeta.lang && availableLang !== pageMeta.lang) {
-            const relCanonical = pagesData.find(
-                ({ meta }) =>
-                    meta.lang === availableLang &&
-                    meta[pageIdentifier] === identifier,
-            )
-
-            if (relCanonical) {
-                multiLangCanonicals.push({
-                    href: `${baseUrl}${relCanonical.meta.href}`,
-                    hreflang: availableLang,
-                    rel: 'alternate',
-                })
-            }
-        }
-    })
-
-    return multiLangCanonicals
+    return byLang
 }
 
-function getCanonical(meta, baseUrl) {
-    return {
-        href: `${baseUrl}${meta.href}`,
-        rel: 'canonical',
-    }
+// One alternate per other language in `available_languages` that has a
+// translation, in the config's order. A page without a language (on a site
+// without `lang`) or without the identifier gets none.
+function getAlternates(meta, { app, config, translations, url }) {
+    const identifier = meta[config.page_identifier]
+    const lang = pageLang(meta, app, '')
+    if (identifier === undefined || identifier === null || !lang) return []
+
+    return config.available_languages
+        .filter((hreflang) => hreflang !== lang)
+        .flatMap((hreflang) => {
+            const target = translations.get(hreflang)?.get(identifier)
+            return target ? [{ href: url(target.href), hreflang, rel: 'alternate' }] : []
+        })
 }
 
 /**
  * `pagesData` with `meta.canonicalLink` and `meta.alternateLinks` on every
- * page; the input is not changed.
+ * page; the input is not changed. URLs are `joinUrl(origin, app.basePath,
+ * meta.href)`. A page's language is `pageLang(meta, app, '')`, so a page
+ * without `lang` counts as the site's language.
  * @param {Array<{ content: string, meta: object }>} pagesData
- * @param {{ config: ReturnType<import('./config.js').normalizeConfig>, baseUrl: string }} options
+ * @param {{ app?: object, config: ReturnType<import('./config.js').normalizeConfig>, origin: string }} options
+ *   `origin` from `resolveOrigin`, already trimmed
  * @returns {Array<{ content: string, meta: object }>}
  */
-export function addLinks(pagesData, { config, baseUrl }) {
+export function addLinks(pagesData, { app = {}, config, origin }) {
+    const basePath = normalizeBasePath(app.basePath)
+    const url = (href) => joinUrl(origin, basePath, href)
+    const translations = indexTranslations(pagesData, { app, identifierKey: config.page_identifier })
+
     return pagesData.map(({ content, meta }) => ({
         content,
-        meta: Object.assign({}, meta, {
-            canonicalLink: getCanonical(meta, baseUrl),
-            alternateLinks: getAlternates(meta, pagesData, config, baseUrl),
-        }),
+        meta: {
+            ...meta,
+            canonicalLink: { href: url(meta.href), rel: 'canonical' },
+            alternateLinks: getAlternates(meta, { app, config, translations, url }),
+        },
     }))
 }

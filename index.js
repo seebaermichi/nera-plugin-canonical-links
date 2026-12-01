@@ -6,14 +6,16 @@
 // render into the page head. Without an origin it writes nothing and warns
 // once: a canonical link to `undefined/…` is worse than none.
 import { createLogger } from '@nera-static/plugin-utils/log'
+import { resolveOrigin } from '@nera-static/plugin-utils/urls'
 import { loadConfig } from './src/config.js'
-import { addLinks, getBaseUrl, getOrigin } from './src/links.js'
+import { addLinks } from './src/links.js'
 
 const log = createLogger('plugin-canonical-links')
 
 export function getMetaData({ app = {}, pagesData = [] } = {}) {
-    const config = loadConfig({ cwd: process.cwd(), app, warn: log.warn })
-    const origin = getOrigin(app, config)
+    const cwd = process.cwd()
+    const config = loadConfig({ cwd, app, warn: log.warn })
+    const origin = resolveOrigin({ cwd, app })
     if (!origin) {
         log.warn(
             'no origin configured, so no canonical links were generated. Set `origin` in ' +
@@ -22,5 +24,5 @@ export function getMetaData({ app = {}, pagesData = [] } = {}) {
         return pagesData
     }
 
-    return addLinks(pagesData, { config, baseUrl: getBaseUrl(app, origin) })
+    return addLinks(pagesData, { app, config, origin })
 }
