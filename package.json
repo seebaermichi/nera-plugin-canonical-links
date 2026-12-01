@@ -21,6 +21,7 @@
         "bin",
         "config",
         "index.js",
+        "src",
         "views",
         "CHANGELOG.md"
     ],
@@ -66,9 +67,6 @@
     },
     "nera-stan": {
         "skip": {
-            "nera/hook-shape": "temporary while the stage-3 migration runs: Step 2 moves the logic into src/ behind a hooks-only index.js and removes this entry",
-            "nera/shared-logger": "temporary while the stage-3 migration runs: Step 2 moves the logic into src/ behind a hooks-only index.js and removes this entry",
-            "structure/plugin-tree": "temporary while the stage-3 migration runs: Step 2 moves the logic into src/ behind a hooks-only index.js and removes this entry",
             "nera/test-helpers": "temporary while the stage-3 migration runs: Step 3 replaces test/canonical-links.unit.test.js with tests on @nera-static/test-utils and removes this entry",
             "nera/test-no-chdir": "temporary while the stage-3 migration runs: Step 3 replaces test/canonical-links.unit.test.js with tests on @nera-static/test-utils and removes this entry",
             "structure/test-layout": "temporary while the stage-3 migration runs: Step 3 replaces test/canonical-links.unit.test.js with tests on @nera-static/test-utils and removes this entry",
