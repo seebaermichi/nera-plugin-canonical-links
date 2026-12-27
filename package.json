@@ -1,6 +1,6 @@
 {
     "name": "@nera-static/plugin-canonical-links",
-    "version": "2.3.0",
+    "version": "2.4.0",
     "description": "A plugin for the Nera static site generator that adds canonical and alternate links to the page head.",
     "main": "index.js",
     "type": "module",
@@ -54,7 +54,7 @@
         "node": ">=22.12.0"
     },
     "dependencies": {
-        "@nera-static/plugin-utils": "^1.10.0"
+        "@nera-static/plugin-utils": "^1.18.0"
     },
     "devDependencies": {
         "@nera-static/core": "^4.20.0",

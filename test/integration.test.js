@@ -112,6 +112,29 @@ describe('a site under base_path with a whitespace-padded origin', () => {
     })
 })
 
+describe('a site with short_index_urls: true under base_path', () => {
+    let root
+
+    beforeAll(async () => {
+        root = makeLinksSite({
+            'config/app.yaml': 'name: Demo\nlang: en\norigin: https://example.com\nbase_path: /sub\nshort_index_urls: true\n',
+        })
+        await buildSite(root)
+    }, 60_000)
+
+    it('names index pages by their folder and leaves other pages as they are', () => {
+        expect(links(readPublic(root, 'index.html'))).toEqual([
+            { rel: 'canonical', href: 'https://example.com/sub/', hreflang: undefined },
+            { rel: 'alternate', href: 'https://example.com/sub/de/', hreflang: 'de' },
+        ])
+        expect(links(readPublic(root, 'de/index.html'))).toEqual([
+            { rel: 'canonical', href: 'https://example.com/sub/de/', hreflang: undefined },
+            { rel: 'alternate', href: 'https://example.com/sub/', hreflang: 'en' },
+        ])
+        expect(links(readPublic(root, 'über uns.html'))[0].href).toBe('https://example.com/sub/%C3%BCber%20uns.html')
+    })
+})
+
 describe('a site without an origin', () => {
     let root
     let warnings

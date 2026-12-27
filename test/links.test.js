@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { joinUrl } from '@nera-static/plugin-utils/urls'
+import { joinUrl, publicHref } from '@nera-static/plugin-utils/urls'
 import { captureConsole, useSiteCwd } from '@nera-static/test-utils'
 import { getMetaData } from '../index.js'
 import { defaults } from '../src/config.js'
@@ -215,6 +215,63 @@ describe('addLinks', () => {
         expect(en.meta.canonicalLink.href).toBe('https://example.com/sub/%C3%BCber%20uns.html')
         expect(en.meta.canonicalLink.href).toBe(joinUrl(ORIGIN, '/sub', '/über uns.html'))
         expect(en.meta.alternateLinks[0].href).toBe('https://example.com/sub/de/%C3%BCber%20uns.html')
+    })
+
+    describe('with short_index_urls', () => {
+        const pagesData = () => [
+            pageData('/index.html', { lang: 'en', slug: 'home' }),
+            pageData('/de/index.html', { lang: 'de', slug: 'home' }),
+            pageData('/blog/2026/index.html', { lang: 'en', slug: 'year' }),
+            pageData('/de/blog/2026/index.html', { lang: 'de', slug: 'year' }),
+            pageData('/myindex.html', { lang: 'en', slug: 'my' }),
+            pageData('/de/myindex.html', { lang: 'de', slug: 'my' }),
+            pageData('/blog/post.html', { lang: 'en', slug: 'post' }),
+            pageData('/de/blog/post.html', { lang: 'de', slug: 'post' }),
+        ]
+        const hrefs = (result) => result.map(({ meta }) => [meta.canonicalLink.href, meta.alternateLinks[0].href])
+
+        it('names index pages by their folder in the canonical link and the alternates', () => {
+            const result = addLinks(pagesData(), { app: { short_index_urls: true }, config: config(), origin: ORIGIN })
+
+            expect(hrefs(result)).toEqual([
+                ['https://example.com/', 'https://example.com/de/'],
+                ['https://example.com/de/', 'https://example.com/'],
+                ['https://example.com/blog/2026/', 'https://example.com/de/blog/2026/'],
+                ['https://example.com/de/blog/2026/', 'https://example.com/blog/2026/'],
+                ['https://example.com/myindex.html', 'https://example.com/de/myindex.html'],
+                ['https://example.com/de/myindex.html', 'https://example.com/myindex.html'],
+                ['https://example.com/blog/post.html', 'https://example.com/de/blog/post.html'],
+                ['https://example.com/de/blog/post.html', 'https://example.com/blog/post.html'],
+            ])
+        })
+
+        it('keeps base_path, and equals the sitemap <loc> for the same page', () => {
+            const app = { basePath: '/sub/', short_index_urls: true }
+            const result = addLinks(pagesData(), { app, config: config(), origin: ORIGIN })
+
+            expect(hrefs(result).slice(0, 2)).toEqual([
+                ['https://example.com/sub/', 'https://example.com/sub/de/'],
+                ['https://example.com/sub/de/', 'https://example.com/sub/'],
+            ])
+            for (const { meta } of result) {
+                expect(meta.canonicalLink.href).toBe(joinUrl(ORIGIN, '/sub', publicHref(meta.href, app)))
+            }
+        })
+
+        it('leaves meta.href as it is', () => {
+            const result = addLinks(pagesData(), { app: { short_index_urls: true }, config: config(), origin: ORIGIN })
+
+            expect(result.map(({ meta }) => meta.href)).toEqual(pagesData().map(({ meta }) => meta.href))
+        })
+
+        it('is switched on by true alone', () => {
+            const without = addLinks(pagesData(), { config: config(), origin: ORIGIN })
+            for (const value of [false, 'true', 'yes', 1, null]) {
+                const app = { short_index_urls: value }
+                expect(addLinks(pagesData(), { app, config: config(), origin: ORIGIN })).toEqual(without)
+            }
+            expect(without[1].meta.canonicalLink.href).toBe('https://example.com/de/index.html')
+        })
     })
 
     it('keeps valid percent-escapes an href already carries', () => {

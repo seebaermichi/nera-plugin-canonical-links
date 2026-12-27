@@ -1,10 +1,13 @@
 // The canonical and alternate links of every page: `meta.canonicalLink`
 // (`{ href, rel }`) and `meta.alternateLinks` (`[{ href, hreflang, rel }]`),
 // absolute URLs on the site's origin and `base_path`, percent-encoded by
-// `joinUrl` so they are the same strings as the sitemap's `<loc>`.
+// `joinUrl` so they are the same strings as the sitemap's `<loc>`. With
+// `short_index_urls: true` in config/app.yaml an index page is named by its
+// folder (`/de/` for `/de/index.html`); pages are still looked up by
+// `meta.href`.
 import { pageLang } from '@nera-static/plugin-utils/lang'
 import { isRenderedPage } from '@nera-static/plugin-utils/pages'
-import { joinUrl, normalizeBasePath } from '@nera-static/plugin-utils/urls'
+import { joinUrl, normalizeBasePath, publicHref } from '@nera-static/plugin-utils/urls'
 
 // The translations a page can link to: language → identifier → the first
 // rendered page with both. A page core never renders (no `layout`) is no
@@ -42,7 +45,7 @@ function getAlternates(meta, { app, config, translations, url }) {
 /**
  * `pagesData` with `meta.canonicalLink` and `meta.alternateLinks` on every
  * page; the input is not changed. URLs are `joinUrl(origin, app.basePath,
- * meta.href)`. A page's language is `pageLang(meta, app, '')`, so a page
+ * publicHref(meta.href, app))`. A page's language is `pageLang(meta, app, '')`, so a page
  * without `lang` counts as the site's language.
  * @param {Array<{ content: string, meta: object }>} pagesData
  * @param {{ app?: object, config: ReturnType<import('./config.js').normalizeConfig>, origin: string }} options
@@ -51,7 +54,7 @@ function getAlternates(meta, { app, config, translations, url }) {
  */
 export function addLinks(pagesData, { app = {}, config, origin }) {
     const basePath = normalizeBasePath(app.basePath)
-    const url = (href) => joinUrl(origin, basePath, href)
+    const url = (href) => joinUrl(origin, basePath, publicHref(href, app))
     const translations = indexTranslations(pagesData, { app, identifierKey: config.page_identifier })
 
     return pagesData.map(({ content, meta }) => ({

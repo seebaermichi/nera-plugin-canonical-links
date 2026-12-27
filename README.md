@@ -12,6 +12,7 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 -   A canonical link on every page, an absolute URL on your site's origin and `base_path`
 -   `hreflang` alternates for the translations of a page, matched by a shared frontmatter key (`slug` by default)
 -   Percent-encoded URLs (`/über uns.html` → `/%C3%BCber%20uns.html`), the same strings as the `<loc>` of [`@nera-static/plugin-sitemap`](https://www.npmjs.com/package/@nera-static/plugin-sitemap)
+-   Index pages under their folder URL (`/` instead of `/index.html`) with `short_index_urls: true` in `config/app.yaml`
 -   Two small Pug partials for the page `<head>`, or the data (`meta.canonicalLink`, `meta.alternateLinks`) for your own markup
 -   Works without configuration once `origin` is set in `config/app.yaml`
 
@@ -105,9 +106,27 @@ The rules:
 
 ## URLs and encoding
 
-Every URL is `origin` + `base_path` + the page's `href`. On a site served from a subdirectory (`base_path: /docs/` in `config/app.yaml`) that is `https://example.com/docs/index.html`, the URL the page is deployed under.
+Every URL is `origin` + `base_path` + the page's `href` (an index page can be named by its folder instead, see [Short URLs for index pages](#short-urls-for-index-pages)). On a site served from a subdirectory (`base_path: /docs/` in `config/app.yaml`) that is `https://example.com/docs/index.html`, the URL the page is deployed under.
 
 The path is percent-encoded: a space, a non-ASCII character or a stray `%` is escaped, while an escape that is already valid (`%20`) and the URL delimiters stay as they are. A page `pages/über uns.md` gets `https://example.com/%C3%BCber%20uns.html`, the same string `@nera-static/plugin-sitemap` writes into its `<loc>`, so search engines see one URL for the page.
+
+## Short URLs for index pages
+
+By default an index page is named with `/index.html`. To name index pages by their folder instead, set the site-wide key in `config/app.yaml` (not in `config/canonical-links.yaml`):
+
+```yaml
+short_index_urls: true
+```
+
+| Page | Default | `short_index_urls: true` |
+| --- | --- | --- |
+| `pages/index.md` | `https://example.com/index.html` | `https://example.com/` |
+| `pages/de/index.md` | `https://example.com/de/index.html` | `https://example.com/de/` |
+| `pages/blog/post.md` | `https://example.com/blog/post.html` | unchanged |
+
+It applies to the canonical link and to the `hreflang` alternates. Only `true` turns it on. The files in `public/` and the links in your pages do not change, and the plugin sets up no redirect: your host has to serve `/de/` from `de/index.html`, as nearly every static host does.
+
+**With `@nera-static/plugin-sitemap`, use its 1.3.0 or later.** The sitemap takes its `hreflang` alternates from this plugin's links, and an older sitemap does not recognise the short URLs, so it loses every alternate of an index page. From 1.3.0 on the sitemap reads the same key and lists the same URLs.
 
 ## Plugin order
 
@@ -175,7 +194,8 @@ Each problem prints one line and the build goes on:
 
 -   **Nera** (`@nera-static/core`): any 4.x for the plugin itself; 4.3.0 or later for the root-absolute `include /vendor/…` in [Usage](#-usage), 4.2.0 or later for `config/plugin-order.yaml`, 4.6.0 or later for the `theme/` folder `nera new` scaffolds.
 -   **Node.js**: 22.12.0 or later, like `@nera-static/core`.
--   **`@nera-static/plugin-utils`**: `^1.10.0`, which brings the shared origin, URL and language helpers.
+-   **`@nera-static/plugin-utils`**: `^1.18.0`, which brings the shared origin, URL and language helpers.
+-   **`@nera-static/plugin-sitemap`**: optional. With `short_index_urls: true`, 1.3.0 or later, see [Short URLs for index pages](#short-urls-for-index-pages).
 
 ## 🧪 Development
 
